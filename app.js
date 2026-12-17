@@ -1,62 +1,34 @@
-const employees = [];
-const attendance = {};
-const $ = (id) => document.getElementById(id);
-const today = new Date();
-const dateKey = (d) => d.toISOString().slice(0,10);
-$("todayLabel").textContent = today.toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"short",year:"numeric"});
-$("attendanceDate").value = dateKey(today);
-
-function initials(name){return name.trim().split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase()}
-function escapeHTML(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function toast(msg){const t=$("toast");t.textContent=msg;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2400)}
-function currentStatus(id,date=$("attendanceDate").value){return attendance[date]?.[id]||"Absent"}
-function render(){
-  const q=$("searchInput").value.toLowerCase(), dept=$("departmentFilter").value;
-  const filtered=employees.filter(e=>(e.name+" "+e.employeeId+" "+e.department).toLowerCase().includes(q)&&(!dept||e.department===dept));
-  $("totalEmployees").textContent=employees.length;
-  const statuses=employees.map(e=>currentStatus(e.employeeId));
-  const p=statuses.filter(x=>x==="Present").length,l=statuses.filter(x=>x==="Leave").length,a=employees.length-p-l;
-  $("presentToday").textContent=p;$("absentToday").textContent=a;$("onLeaveToday").textContent=l;
-  $("legendPresent").textContent=p;$("legendAbsent").textContent=a;$("legendLeave").textContent=l;
-  const pct=employees.length?Math.round(p/employees.length*100):0;
-  $("attendancePercent").textContent=pct+"%";
-  document.querySelector(".donut").style.background=`conic-gradient(var(--green) ${pct*3.6}deg,#edf1f5 ${pct*3.6}deg 360deg)`;
-  $("employeeRows").innerHTML=filtered.length?filtered.map(e=>`<tr><td><div class="employee-cell"><div class="mini-avatar">${initials(e.name)}</div><div><strong>${escapeHTML(e.name)}</strong><small>${escapeHTML(e.email||"No email added")}</small></div></div></td><td>${escapeHTML(e.employeeId)}</td><td>${escapeHTML(e.department)}</td><td>${escapeHTML(e.designation)}</td><td><span class="status active">Active</span></td><td><button class="row-select" onclick="removeEmployee('${escapeHTML(e.employeeId)}')">Remove</button></td></tr>`).join(""):`<tr class="empty-row"><td colspan="6">${employees.length?"No matching employees.":"No employee records yet. Add your first employee to get started."}</td></tr>`;
-  $("recordCount").textContent=`Showing ${filtered.length} of ${employees.length} employees`;
-  const departments=[...new Set(employees.map(e=>e.department))].sort();
-  const old=$("departmentFilter").value;
-  $("departmentFilter").innerHTML='<option value="">All departments</option>'+departments.map(d=>`<option value="${escapeHTML(d)}">${escapeHTML(d)}</option>`).join("");
-  $("departmentFilter").value=departments.includes(old)?old:"";
-  renderAttendance();
+(()=> {
+const K_EMP="attendly_employees_v2",K_ATT="attendly_attendance_v2";
+const $=id=>document.getElementById(id);
+const load=(k,f)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):f()}catch{return f()}};
+const seed=()=>{const s=window.ATTENDLY_SEED||{employees:[],december2026:[]};const att={};s.december2026.forEach((str,i)=>[...str].forEach((code,d)=>{if("PALW".includes(code)&&code!=="."){const date="2026-12-"+String(d+1).padStart(2,"0");att[date]??={};att[date][s.employees[i].id]=code==="W"?"WO":code;}}));return {employees:s.employees,attendance:att}};
+let initial=seed(),employees=load(K_EMP,()=>initial.employees),attendance=load(K_ATT,()=>initial.attendance);
+const save=()=>{localStorage.setItem(K_EMP,JSON.stringify(employees));localStorage.setItem(K_ATT,JSON.stringify(attendance))};
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const initials=n=>String(n||"").split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase();
+const toast=m=>{const t=$("toast");if(!t)return;t.textContent=m;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2300)};
+const statusLabel=s=>({P:"Present",A:"Absent",L:"Leave",WO:"Weekly Off"}[s]||"—");
+function exportCSV(rows,name){const csv=rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download=name;a.click();URL.revokeObjectURL(a.href)}
+function dashboard(){
+$("todayLabel").textContent=new Date().toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"short",year:"numeric"});
+const search=$("employeeSearch"), month=$("monthPicker");
+function renderEmployees(){const q=search.value.toLowerCase();const list=employees.filter(e=>(e.name+" "+e.id+" "+e.department+" "+e.designation).toLowerCase().includes(q));$("employeeRows").innerHTML=list.map(e=>'<tr><td><div class="employee-cell"><div class="mini-avatar">'+initials(e.name)+'</div><div><strong>'+esc(e.name)+'</strong><small>'+esc(e.email||"Email not provided")+'</small></div></div></td><td>'+esc(e.id)+'</td><td>'+esc(e.joiningDate||"Not provided")+'</td><td>'+esc(e.department||"Not provided")+'</td><td>'+esc(e.designation||"Not provided")+'</td><td>'+esc(e.email||"Not provided")+'</td><td><span class="status '+(e.status==="Active"?"active":"inactive")+'">'+esc(e.status)+'</span></td></tr>').join("");$("employeeCount").textContent="Showing "+list.length+" of "+employees.length+" employees";$("totalEmployees").textContent=employees.length}
+function renderAttendance(){const [y,m]=month.value.split("-").map(Number),days=new Date(y,m,0).getDate(),head='<tr><th class="sticky-name">EMPLOYEE</th>'+Array.from({length:days},(_,i)=>'<th>'+String(i+1).padStart(2,"0")+'</th>').join("")+'<th>P</th><th>A</th><th>L</th><th>WO</th></tr>';$("attendanceHead").innerHTML=head;const rows=employees.map(e=>{let c={P:0,A:0,L:0,WO:0};let cells=Array.from({length:days},(_,i)=>{const code=attendance[y+"-"+String(m).padStart(2,"0")+"-"+String(i+1).padStart(2,"0")]?.[e.id]||"";if(c[code]!==undefined)c[code]++;return '<td><span class="att-code '+(code||"blank")+'">'+(code||"·")+'</span></td>'}).join("");return '<tr><td class="sticky-name"><strong>'+esc(e.name)+'</strong><small>'+esc(e.id)+'</small></td>'+cells+'<td>'+c.P+'</td><td>'+c.A+'</td><td>'+c.L+'</td><td>'+c.WO+'</td></tr>'}).join("");$("attendanceBody").innerHTML=rows;$("attendanceSummary").textContent=y===2026&&m===12?"Imported historical attendance from December 2026 workbook.":"No historical attendance supplied for this month yet. You can add records after database-enabled attendance editing is implemented."}
+function updateCards(){const d=new Date(),key=d.toISOString().slice(0,10),rec=attendance[key]||{},vals=Object.values(rec);$("presentToday").textContent=vals.filter(x=>x==="P").length;$("absentToday").textContent=vals.filter(x=>x==="A").length;$("leaveToday").textContent=vals.filter(x=>x==="L").length}
+search.addEventListener("input",renderEmployees);month.addEventListener("change",renderAttendance);$("exportAttendance").addEventListener("click",()=>{const [y,m]=month.value.split("-").map(Number),days=new Date(y,m,0).getDate();const rows=[["Employee","Employee ID",...Array.from({length:days},(_,i)=>i+1),"Present","Absent","Leave","Weekly Off"]];employees.forEach(e=>{let c={P:0,A:0,L:0,WO:0};const dayvals=Array.from({length:days},(_,i)=>{const v=attendance[y+"-"+String(m).padStart(2,"0")+"-"+String(i+1).padStart(2,"0")]?.[e.id]||"";if(c[v]!==undefined)c[v]++;return v});rows.push([e.name,e.id,...dayvals,c.P,c.A,c.L,c.WO])});exportCSV(rows,"attendance-"+month.value+".csv")});
+renderEmployees();renderAttendance();updateCards();
 }
-function renderAttendance(){
-  $("attendanceRows").innerHTML=employees.length?employees.map(e=>`<tr><td><div class="employee-cell"><div class="mini-avatar">${initials(e.name)}</div><strong>${escapeHTML(e.name)}</strong></div></td><td>${escapeHTML(e.department)}</td><td><select class="row-select status-select" data-id="${escapeHTML(e.employeeId)}"><option ${currentStatus(e.employeeId)==="Present"?"selected":""}>Present</option><option ${currentStatus(e.employeeId)==="Absent"?"selected":""}>Absent</option><option ${currentStatus(e.employeeId)==="Half Day"?"selected":""}>Half Day</option><option ${currentStatus(e.employeeId)==="Leave"?"selected":""}>Leave</option><option ${currentStatus(e.employeeId)==="Weekly Off"?"selected":""}>Weekly Off</option></select></td><td><input class="note-input" data-note="${escapeHTML(e.employeeId)}" placeholder="Optional note" value="${escapeHTML(attendance[$("attendanceDate").value]?.notes?.[e.employeeId]||"")}"></td></tr>`).join(""):'<tr class="empty-row"><td colspan="4">Add employees to start recording attendance.</td></tr>';
-}
-function openDialog(){$("employeeDialog").showModal()}
-$("addEmployeeTop").addEventListener("click",openDialog);$("addEmployeeQuick").addEventListener("click",openDialog);
-$("closeDialog").addEventListener("click",()=>$("employeeDialog").close());$("cancelDialog").addEventListener("click",()=>$("employeeDialog").close());
-$("employeeForm").addEventListener("submit",e=>{
-  e.preventDefault();const data=Object.fromEntries(new FormData(e.currentTarget).entries());
-  data.name=data.name.trim();data.employeeId=data.employeeId.trim().toUpperCase();data.department=data.department.trim();data.designation=data.designation.trim();
-  if(employees.some(x=>x.employeeId.toLowerCase()===data.employeeId.toLowerCase())){toast("This Employee ID already exists.");return}
-  employees.push(data);e.currentTarget.reset();$("employeeDialog").close();render();toast("Employee record added.");
-});
-window.removeEmployee=(id)=>{if(confirm("Remove this employee record?")){const i=employees.findIndex(e=>e.employeeId===id);if(i>=0)employees.splice(i,1);render();toast("Employee removed.")}};
-$("searchInput").addEventListener("input",render);$("departmentFilter").addEventListener("change",render);
-$("attendanceDate").addEventListener("change",renderAttendance);
-$("saveAttendance").addEventListener("click",()=>{
-  const date=$("attendanceDate").value;if(!date){toast("Please select a date.");return}
-  attendance[date] ||= {};attendance[date].notes ||= {};
-  document.querySelectorAll(".status-select").forEach(s=>attendance[date][s.dataset.id]=s.value);
-  document.querySelectorAll("[data-note]").forEach(n=>attendance[date].notes[n.dataset.note]=n.value);
-  render();toast("Attendance saved in this browser.");
-});
-$("exportBtn").addEventListener("click",()=>{
-  if(!employees.length){toast("No employee records to export.");return}
-  const rows=[["Name","Employee ID","Department","Designation","Email"],...employees.map(e=>[e.name,e.employeeId,e.department,e.designation,e.email||""])];
-  const csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\n");
-  const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="employee-directory.csv";a.click();URL.revokeObjectURL(url);
-});
-$("menuBtn").addEventListener("click",()=>$("sidebar").classList.toggle("open"));
-document.querySelectorAll(".nav-link").forEach(a=>a.addEventListener("click",()=>{$("sidebar").classList.remove("open");document.querySelectorAll(".nav-link").forEach(x=>x.classList.remove("active"));a.classList.add("active")}));
+function admin(){
+const modal=$("employeeModal"),form=$("employeeForm");
+function render(){const q=$("adminSearch").value.toLowerCase(),list=employees.filter(e=>(e.name+" "+e.id+" "+e.department).toLowerCase().includes(q));$("adminRows").innerHTML=list.map(e=>'<tr><td><div class="employee-cell"><div class="mini-avatar">'+initials(e.name)+'</div><strong>'+esc(e.name)+'</strong></div></td><td>'+esc(e.id)+'</td><td>'+esc(e.joiningDate||"—")+'</td><td>'+esc(e.department||"—")+'</td><td>'+esc(e.designation||"—")+'</td><td>'+esc(e.email||"—")+'</td><td><span class="status '+(e.status==="Active"?"active":"inactive")+'">'+esc(e.status)+'</span></td><td><div class="row-actions"><button class="row-select" data-edit="'+esc(e.id)+'">Edit</button><button class="row-select danger" data-delete="'+esc(e.id)+'">Delete</button></div></td></tr>').join("");$("adminTotal").textContent=employees.length;$("adminActive").textContent=employees.filter(e=>e.status==="Active").length;$("adminInactive").textContent=employees.filter(e=>e.status!=="Active").length;$("adminMissing").textContent=employees.filter(e=>!e.department||!e.designation).length;$("adminCount").textContent="Showing "+list.length+" of "+employees.length+" employee records"}
+function open(emp){form.reset();form.elements.id.value=emp?.id||"";$("modalTitle").textContent=emp?"Edit Employee":"Add Employee";if(emp)Object.keys(emp).forEach(k=>{if(form.elements[k])form.elements[k].value=emp[k]??""});modal.showModal()}
+$("addEmployee").addEventListener("click",()=>open());$("closeModal").addEventListener("click",()=>modal.close());$("cancelModal").addEventListener("click",()=>modal.close());$("adminSearch").addEventListener("input",render);
+form.addEventListener("submit",e=>{e.preventDefault();const d=Object.fromEntries(new FormData(form));const id=d.id||"EMP"+String(Math.max(0,...employees.map(x=>Number(x.id.replace(/\D/g,""))||0))+1).padStart(3,"0");const obj={...d,id,name:d.name.trim(),status:d.status||"Active"};if(d.id){employees=employees.map(x=>x.id===d.id?obj:x)}else{if(employees.some(x=>x.name.toLowerCase()===obj.name.toLowerCase())){toast("An employee with this name already exists. Check before adding.");return}employees.push(obj)}save();modal.close();render();toast(d.id?"Employee details updated.":"Employee added successfully.")});
+$("adminRows").addEventListener("click",e=>{const edit=e.target.closest("[data-edit]"),del=e.target.closest("[data-delete]");if(edit){const emp=employees.find(x=>x.id===edit.dataset.edit);open(emp)}if(del){const id=del.dataset.delete,emp=employees.find(x=>x.id===id);if(confirm("Delete "+emp.name+"? This also removes their saved attendance entries.")){employees=employees.filter(x=>x.id!==id);Object.keys(attendance).forEach(day=>{delete attendance[day][id]});save();render();toast("Employee deleted.")}}});
+$("exportEmployees").addEventListener("click",()=>exportCSV([["Employee ID","Name","Joining Date","Department","Designation","Email","Status"],...employees.map(e=>[e.id,e.name,e.joiningDate,e.department,e.designation,e.email,e.status])],"employee-directory.csv"));
 render();
+}
+if($("menuBtn"))$("menuBtn").addEventListener("click",()=>$("sidebar").classList.toggle("open"));
+if(document.body.dataset.page==="admin")admin();else dashboard();
+})();
