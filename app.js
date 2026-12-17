@@ -12,8 +12,92 @@ const statusLabel=s=>({P:"Present",A:"Absent",L:"Leave",WO:"Weekly Off"}[s]||"â€
 function startClock(){const el=$("liveClock");if(!el)return;const tick=()=>{const now=new Date();el.innerHTML='<strong>'+now.toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:true})+'</strong><span>'+now.toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",weekday:"long",day:"2-digit",month:"long",year:"numeric"})+'</span>'};tick();setInterval(tick,1000)}
 function localDateKey(d=new Date()){const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(d);const o={};parts.forEach(p=>o[p.type]=p.value);return o.year+"-"+o.month+"-"+o.day}
 function saveXlsx(wb,name){XLSX.writeFile(wb,name)}
-function importEmployeeWorkbook(file,afterImport){const reader=new FileReader();reader.onload=e=>{try{const wb=XLSX.read(e.target.result,{type:"array",cellDates:true});let imported=[],newAttendance={};wb.SheetNames.forEach(sheetName=>{const rows=XLSX.utils.sheet_to_json(wb.Sheets[sheetName],{header:1,defval:""});let hi=rows.findIndex(r=>r.some(v=>/employee name|^name$/i.test(String(v).trim())));if(hi<0)return;const h=rows[hi].map(v=>String(v||"").trim().toLowerCase());const ix={name:h.findIndex(v=>/employee name|^name$/.test(v)),id:h.findIndex(v=>/employee id/.test(v)),serial:h.findIndex(v=>/s\.?\s*no|serial/.test(v)),joining:h.findIndex(v=>/joining/.test(v)),department:h.findIndex(v=>/department/.test(v)),designation:h.findIndex(v=>/designation/.test(v)),email:h.findIndex(v=>/email/.test(v)),status:h.findIndex(v=>/status/.test(v))};const dateCols=h.map((v,i)=>({i,v})).filter(x=>/attendance/.test(x.v)||/^\d{4}-\d{2}-\d{2}/.test(x.v));let monthMatch=(sheetName+" "+rows[0].join(" ")).match(/(january|february|march|april|may|june|july|august|september|october|november|december)[^0-9]*(20\d{2})/i);let monthNum=monthMatch?new Date(Date.parse(monthMatch[1]+" 1, 2000")).getMonth()+1:null,year=monthMatch?Number(monthMatch[2]):null;for(let r=hi+1;r<rows.length;r++){const row=rows[r],name=String(row[ix.name]||"").trim();if(!name)continue;const rawId=ix.id>=0?String(row[ix.id]||"").trim():"",serialValue=ix.serial>=0?String(row[ix.serial]||"").trim():"";const existing=employees.find(x=>rawId&&x.id===rawId)||employees.find(x=>serialValue&&String(x.serialNo||"")===serialValue)||employees.find(x=>x.name.toLowerCase()===name.toLowerCase());let id=rawId||existing?.id||("EMP"+String(Math.max(0,...employees.map(x=>Number(String(x.id).replace(/\\D/g,""))||0))+1+imported.length).padStart(3,"0"));let jd=ix.joining>=0?row[ix.joining]:"";if(jd instanceof Date)jd=jd.toISOString().slice(0,10);else if(typeof jd==="number"&&jd>20000)jd=XLSX.SSF.parse_date_code(jd),jd=jd?jd.y+"-"+String(jd.m).padStart(2,"0")+"-"+String(jd.d).padStart(2,"0"):"";const emp={...(existing||{}),id,serialNo:ix.serial>=0?row[ix.serial]:(existing?.serialNo||""),name:existing?.name||name,joiningDate:jd||existing?.joiningDate||"",department:ix.department>=0?row[ix.department]:(existing?.department||""),designation:ix.designation>=0?row[ix.designation]:(existing?.designation||""),email:ix.email>=0?row[ix.email]:(existing?.email||""),status:ix.status>=0?(row[ix.status]||"Active"):(existing?.status||"Active")};imported.push(emp);if(monthNum&&year){dateCols.forEach(c=>{const header=String(c.v),iso=header.match(/(20\d{2})-(\d{2})-(\d{2})/),m=header.match(/(\d{1,2})(?:st|nd|rd|th)?\s+(january|february|march|april|may|june|july|august|september|october|november|december)/i);if(!iso&&!m)return;const day=iso?Number(iso[3]):Number(m[1]),month=iso?Number(iso[2]):monthNum,yr=iso?Number(iso[1]):year,v=String(row[c.i]||"").trim().toUpperCase();if(["P","A","L","WO"].includes(v)){const key=yr+"-"+String(month).padStart(2,"0")+"-"+String(day).padStart(2,"0");newAttendance[key]??={};newAttendance[key][id]=v}})}}});if(!imported.length)throw new Error("Employee Name column was not found. Use the Attendly Excel format or original attendance register.");imported.forEach(emp=>{const n=employees.findIndex(x=>x.id===emp.id);if(n>=0)employees[n]=emp;else employees.push(emp)});Object.keys(newAttendance).forEach(k=>attendance[k]={...(attendance[k]||{}),...newAttendance[k]});save();if(afterImport)afterImport();toast(imported.length+" employee records imported from Excel.")}catch(err){alert("Excel import failed: "+err.message)}};reader.readAsArrayBuffer(file)}
-
+function importEmployeeWorkbook(file,afterImport){
+ const reader=new FileReader();
+ reader.onload=e=>{try{
+  const wb=XLSX.read(e.target.result,{type:"array",cellDates:true});
+  const norm=v=>String(v??"").normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+  const compatible=(a,b)=>{const x=norm(a),y=norm(b);return x===y||x.startsWith(y+" ")||y.startsWith(x+" ");};
+  const serialOf=v=>{if(v===null||v===undefined||String(v).trim()==="")return "";const n=Number(v);return Number.isFinite(n)?String(n):String(v).trim();};
+  // Collapse duplicates already created by earlier imports. Serial number + compatible name
+  // is the stable identity; name-only match is used when a serial is absent.
+  let clean=[],oldToNew=new Map();
+  employees.forEach(emp=>{
+   const serial=serialOf(emp.serialNo),name=norm(emp.name);
+   let found=clean.find(x=>serial&&serialOf(x.serialNo)===serial&&compatible(x.name,emp.name));
+   if(!found)found=clean.find(x=>!serial&&!serialOf(x.serialNo)&&norm(x.name)===name);
+   if(!found){found={...emp};clean.push(found);}
+   else{
+    if(String(emp.name||"").length>String(found.name||"").length)found.name=emp.name;
+    ["joiningDate","department","designation","email"].forEach(k=>{if(!found[k]&&emp[k])found[k]=emp[k]});
+    if(found.status!=="Inactive"&&emp.status==="Inactive")found.status="Inactive";
+   }
+   oldToNew.set(emp.id,found.id);
+  });
+  // Merge any historic attendance attached to duplicate employee IDs into the canonical ID.
+  Object.keys(attendance).forEach(date=>{
+   const rec=attendance[date]||{};
+   Object.entries(rec).forEach(([id,value])=>{
+    if(id==="notes")return;
+    const canonical=oldToNew.get(id);
+    if(canonical&&canonical!==id&&!rec[canonical]&&value)rec[canonical]=value;
+   });
+   oldToNew.forEach((canonical,id)=>{if(canonical!==id)delete rec[id]});
+  });
+  employees=clean;
+  const bySerial=()=>employees.filter(x=>serialOf(x.serialNo));
+  const importedByKey=new Map(),newAttendance={};let importedCount=0,attendanceCount=0;
+  wb.SheetNames.forEach(sheetName=>{
+   const rows=XLSX.utils.sheet_to_json(wb.Sheets[sheetName],{header:1,defval:""});
+   const hi=rows.findIndex(row=>row.some(v=>/^employee name$/i.test(String(v??"").trim())));
+   if(hi<0)return;
+   const headers=rows[hi].map(v=>String(v??"").replace(/\\s+/g," ").trim().toLowerCase());
+   const ix={name:headers.findIndex(v=>v==="employee name"||v==="name"),serial:headers.findIndex(v=>/^s\\.?\\s*no\\.?$/.test(v)||/serial/.test(v)),joining:headers.findIndex(v=>/joining/.test(v)),department:headers.findIndex(v=>/department/.test(v)),designation:headers.findIndex(v=>/designation/.test(v)),email:headers.findIndex(v=>/email/.test(v)),status:headers.findIndex(v=>/^status$/.test(v))};
+   if(ix.name<0)return;
+   const monthMatch=sheetName.match(/(january|february|march|april|may|june|july|august|september|october|november|december)[^0-9]*(20\\d{2})/i);
+   if(!monthMatch)return;
+   const monthNum=new Date(Date.parse(monthMatch[1]+" 1, 2000")).getMonth()+1,year=Number(monthMatch[2]);
+   const dateCols=headers.map((v,i)=>({i,v})).filter(x=>x.v.includes("attendance"));
+   for(let ri=hi+1;ri<rows.length;ri++){
+    const row=rows[ri],name=String(row[ix.name]??"").trim();
+    if(!name||/^attendance codes?:?$/i.test(name)||/^attendance percentages/i.test(name)||/^total$/i.test(name))continue;
+    const serial=ix.serial>=0?serialOf(row[ix.serial]):"";
+    if(!serial&&!/[a-z]/i.test(name))continue;
+    let emp=employees.find(x=>serial&&serialOf(x.serialNo)===serial&&compatible(x.name,name));
+    if(!emp)emp=employees.find(x=>norm(x.name)===norm(name));
+    const key=serial?"S:"+serial+"|"+(emp?norm(emp.name):norm(name)):"N:"+norm(name);
+    emp=emp||importedByKey.get(key);
+    if(!emp){
+     const numericIds=employees.map(x=>Number(String(x.id||"").replace(/\\D/g,""))||0);
+     emp={id:"EMP"+String(Math.max(0,...numericIds)+1).padStart(3,"0"),name,serialNo:serial,joiningDate:"",department:"",designation:"",email:"",status:"Active"};
+     employees.push(emp);importedByKey.set(key,emp);importedCount++;
+    }else importedByKey.set(key,emp);
+    if(name.length>String(emp.name||"").length)emp.name=name;
+    if(serial&&!emp.serialNo)emp.serialNo=serial;
+    let jd=ix.joining>=0?row[ix.joining]:"";
+    if(jd instanceof Date)jd=jd.toISOString().slice(0,10);
+    else if(typeof jd==="number"&&jd>20000){const d=XLSX.SSF.parse_date_code(jd);jd=d?d.y+"-"+String(d.m).padStart(2,"0")+"-"+String(d.d).padStart(2,"0"):"";}
+    if(jd&&jd!=="-")emp.joiningDate=jd;
+    ["department","designation","email"].forEach(k=>{if(ix[k]>=0&&row[ix[k]])emp[k]=String(row[ix[k]]).trim()});
+    if(ix.status>=0&&row[ix.status])emp.status=String(row[ix.status]).trim();
+    dateCols.forEach(col=>{
+     const header=col.v,match=header.match(/attendance\\s*(\\d{1,2})(?:st|nd|rd|th)?\\s+(january|february|march|april|may|june|july|august|september|october|november|december)/i);
+     const day=match?Number(match[1]):null;if(!day||day>31)return;
+     const raw=String(row[col.i]??"").trim().toUpperCase();
+     const code=({"P":"P","A":"A","L":"L","WO":"WO","HD":"HD","H/D":"HD","HALF DAY":"HD"})[raw];
+     if(!code)return;
+     const date=year+"-"+String(monthNum).padStart(2,"0")+"-"+String(day).padStart(2,"0");
+     newAttendance[date]??={};newAttendance[date][emp.id]=code;attendanceCount++;
+    });
+   }
+  });
+  employees.sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:"base"}));
+  Object.entries(newAttendance).forEach(([date,records])=>{attendance[date]??={};Object.assign(attendance[date],records)});
+  save();if(afterImport)afterImport();
+  toast("Import complete: "+employees.length+" unique employees, "+attendanceCount+" attendance entries. Duplicate employee rows merged.");
+ }catch(err){alert("Excel import failed: "+err.message)}};
+ reader.readAsArrayBuffer(file);
+}
 function exportCSV(rows,name){const csv=rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download=name;a.click();URL.revokeObjectURL(a.href)}
 function dashboard(){
 startClock();
