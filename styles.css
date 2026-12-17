@@ -34,3 +34,17 @@
 
 /* Monthly attendance filter controls and date-wise totals */
 .monthly-filter-bar{display:flex;align-items:end;gap:10px;flex-wrap:wrap}.monthly-filter-bar label{display:grid;gap:5px;color:#748196;font-size:10px;font-weight:650}.monthly-filter-bar .date-input{min-width:145px;height:38px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:#fff;color:#344258;font:inherit}.monthly-filter-bar [hidden]{display:none!important}.monthly-register-head{margin-bottom:12px}.daily-total-row td{background:#f7f9fc;border-top:2px solid #dfe6ee;font-size:10px}.daily-total-row .monthly-employee{background:#f2f6fb}.daily-present{color:#159565}.daily-absent{color:#d95660}.monthly-grid-scroll{max-height:calc(100vh - 335px)}@media(max-width:760px){.monthly-filter-bar{align-items:stretch}.monthly-filter-bar label{flex:1;min-width:140px}.monthly-filter-bar .date-input{width:100%}.monthly-grid-scroll{max-height:65vh}}
+
+/* Full-length employee list and inline attendance editing */
+.monthly-grid-scroll{max-height:none!important;height:auto!important;min-height:0;overflow-x:auto!important;overflow-y:visible!important}
+.monthly-grid{overflow:visible}
+.monthly-grid tbody tr{height:42px}
+.monthly-status-edit{appearance:none;-webkit-appearance:none;min-width:39px;width:42px;height:28px;border:1px solid transparent;border-radius:6px;text-align:center;text-align-last:center;font-size:10px;font-weight:800;cursor:pointer;background:#f5f7fa;color:#8b96a5;padding:0 2px}
+.monthly-status-edit:focus{outline:2px solid #8bb5f4;outline-offset:1px}
+.monthly-status-edit option{font-weight:700;color:#334155;background:#fff}
+.monthly-status-edit:has(option[value="P"]:checked){background:#e7f8f1;color:#159565}
+.monthly-status-edit:has(option[value="A"]:checked){background:#fff0f0;color:#d95660}
+.monthly-status-edit:has(option[value="HD"]:checked){background:#f1edff;color:#8062c5}
+.monthly-status-edit:has(option[value="L"]:checked){background:#fff6e8;color:#bd8125}
+.monthly-status-edit:has(option[value="WO"]:checked){background:#edf2f8;color:#66758a}
+@media(max-width:760px){.monthly-grid-scroll{max-height:none!important;overflow-x:auto!important;overflow-y:visible!important}}
