@@ -7,9 +7,16 @@ let initial=seed(),employees=load(K_EMP,()=>initial.employees),attendance=load(K
 const identityText=v=>String(v??"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
 const serialText=v=>{if(v===null||v===undefined||String(v).trim()==="")return "";const n=Number(v);return Number.isFinite(n)?String(n):String(v).trim()};
 const nameCompatible=(a,b)=>{const x=identityText(a),y=identityText(b);return x===y||x.startsWith(y+" ")||y.startsWith(x+" ")};
+function isInvalidEmployeeRow(emp){
+ const n=identityText(emp.name);
+ return !n || /^(attendance codes?|attendance percentages?.*|total|grand total|employee name|date|month|select status.*|notes?:?|instructions?:?)$/.test(n)
+   || /attendance codes?|attendance percentages|exclude weekly off|blank dates|select status in each date column/.test(n)
+   || !/[a-z]/.test(n);
+}
 function normalizeEmployeeRoster(){
  const unique=[],idMap=new Map();
  employees.forEach(emp=>{
+  if(isInvalidEmployeeRow(emp))return;
   const serial=serialText(emp.serialNo);
   let target=unique.find(x=>serial&&serialText(x.serialNo)===serial&&nameCompatible(x.name,emp.name));
   if(!target)target=unique.find(x=>nameCompatible(x.name,emp.name)&&(!serial||!serialText(x.serialNo)));
@@ -85,9 +92,11 @@ function importEmployeeWorkbook(file,afterImport){
    const dateCols=headers.map((v,i)=>({i,v})).filter(x=>x.v.includes("attendance"));
    for(let ri=hi+1;ri<rows.length;ri++){
     const row=rows[ri],name=String(row[ix.name]??"").trim();
-    if(!name||/^attendance codes?:?$/i.test(name)||/^attendance percentages/i.test(name)||/^total$/i.test(name))continue;
     const serial=ix.serial>=0?serialOf(row[ix.serial]):"";
-    if(!serial&&!/[a-z]/i.test(name))continue;
+    // Import only real employee rows: positive numeric serial + plausible name.
+    // This skips attendance legends, explanatory notes, totals and worksheet footers.
+    if(!name||!serial||!/^\d+(?:\.0+)?$/.test(serial)||Number(serial)<=0)continue;
+    if(/attendance|percentage|weekly off|blank dates|total|instructions|select status|employee name/i.test(name))continue;
     let emp=employees.find(x=>serial&&serialOf(x.serialNo)===serial&&compatible(x.name,name));
     if(!emp){const matches=employees.filter(x=>compatible(x.name,name));if(matches.length===1)emp=matches[0];}if(!emp)emp=employees.find(x=>norm(x.name)===norm(name));
     const key=serial?"S:"+serial+"|"+(emp?norm(emp.name):norm(name)):"N:"+norm(name);
