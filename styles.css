@@ -9,3 +9,6 @@
 
 /* Calendar weekday and Sunday weekly-off styling */
 .attendance-table thead th small{display:block;font-size:9px;letter-spacing:0;font-weight:600;color:#8794a5;margin-top:4px;text-transform:none}.attendance-table thead th em{display:block;font-style:normal;font-size:8px;font-weight:700;color:#bd8125;margin-top:3px;letter-spacing:0}.attendance-table thead th.sunday-col{background:#fff6e8;color:#bd8125}.attendance-table td.sunday-cell{background:#fffaf1}.attendance-table td.sunday-cell .att-code.WO{background:#fce9c8;color:#9a671b}
+
+/* Live clock and Excel actions */
+.live-clock{display:grid;gap:3px;text-align:right;min-width:190px}.live-clock strong{font-size:14px;color:#24364d;font-variant-numeric:tabular-nums;letter-spacing:.3px}.live-clock span{font-size:10px;color:#7c8999}.panel-actions{flex-wrap:wrap}.panel-actions input[type=file]{display:none}@media(max-width:760px){.live-clock{min-width:0;text-align:right}.live-clock strong{font-size:11px}.live-clock span{font-size:8px}.top-actions{gap:8px}}
