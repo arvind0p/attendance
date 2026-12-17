@@ -3,10 +3,9 @@ const EMP_KEY="attendly_employees_v2",ATT_KEY="attendly_attendance_v2";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const seed=window.ATTENDLY_SEED||{employees:[],december2026:[]};
-let employees=JSON.parse(localStorage.getItem(EMP_KEY)||"null");
-if(!Array.isArray(employees)||employees.length===0){employees=seed.employees||[];localStorage.setItem(EMP_KEY,JSON.stringify(employees));}
-let attendance=JSON.parse(localStorage.getItem(ATT_KEY)||"null");
-if(!attendance||Object.keys(attendance).length===0){
+let employeesRaw=localStorage.getItem(EMP_KEY);let employees=employeesRaw===null?(seed.employees||[]):JSON.parse(employeesRaw||"[]");if(!Array.isArray(employees))employees=[];if(employeesRaw===null)localStorage.setItem(EMP_KEY,JSON.stringify(employees));
+let attendanceRaw=localStorage.getItem(ATT_KEY);let attendance=attendanceRaw===null?{}:JSON.parse(attendanceRaw||"{}");
+if(attendanceRaw===null){
  attendance={};
  (seed.december2026||[]).forEach((line,i)=>[...line].forEach((code,d)=>{
   if(!["P","A","L","W"].includes(code))return;
