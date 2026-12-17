@@ -4,6 +4,13 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const seed=window.ATTENDLY_SEED||{employees:[],december2026:[]};
 let eraw=localStorage.getItem(EK),employees=eraw===null?(seed.employees||[]):JSON.parse(eraw||"[]");if(!Array.isArray(employees))employees=[];if(eraw===null)localStorage.setItem(EK,JSON.stringify(employees));
 let araw=localStorage.getItem(AK),attendance=araw===null?{}:JSON.parse(araw||"{}");
+function dedupeEmployees(){
+ const unique=[],byName=new Map(),idMap=new Map();
+ employees.forEach(e=>{const k=String(e.name||"").normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();if(!k)return;let t=byName.get(k);if(!t){t={...e};unique.push(t);byName.set(k,t)}else{["serialNo","joiningDate","department","designation","email"].forEach(f=>{if(!t[f]&&e[f])t[f]=e[f]});if(String(e.name).length>String(t.name).length)t.name=e.name;}idMap.set(e.id,t.id);});
+ Object.values(attendance).forEach(rec=>{Object.entries(rec||{}).forEach(([id,v])=>{const target=idMap.get(id);if(target&&target!==id&&v&&!rec[target])rec[target]=v;});idMap.forEach((target,id)=>{if(target!==id)delete rec[id]});if(rec.notes){const n={};Object.entries(rec.notes).forEach(([id,v])=>{const target=idMap.get(id)||id;if(!(target in n))n[target]=v});rec.notes=n;}});
+ employees=unique;localStorage.setItem(EK,JSON.stringify(employees));localStorage.setItem(AK,JSON.stringify(attendance));
+}
+dedupeEmployees();
 if(araw===null){(seed.december2026||[]).forEach((line,i)=>[...line].forEach((code,d)=>{if("PALW".includes(code)&&code!=="."){const date="2026-12-"+String(d+1).padStart(2,"0");attendance[date]??={};if(employees[i])attendance[date][employees[i].id]=code==="W"?"WO":code;}}));localStorage.setItem(AK,JSON.stringify(attendance));}
 const pad=n=>String(n).padStart(2,"0"),dateKey=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()),dateObj=s=>new Date(s+"T12:00:00");
 const status=(id,d)=>attendance[d]?.[id]||(dateObj(d).getDay()===0?"WO":"");
