@@ -1,50 +1,27 @@
 (()=> {
-const EMP_KEY="attendly_employees_v2",ATT_KEY="attendly_attendance_v2";
-const $=id=>document.getElementById(id);
+const EK="attendly_employees_v2",AK="attendly_attendance_v2",$=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const seed=window.ATTENDLY_SEED||{employees:[],december2026:[]};
-let employeesRaw=localStorage.getItem(EMP_KEY);let employees=employeesRaw===null?(seed.employees||[]):JSON.parse(employeesRaw||"[]");if(!Array.isArray(employees))employees=[];if(employeesRaw===null)localStorage.setItem(EMP_KEY,JSON.stringify(employees));
-let attendanceRaw=localStorage.getItem(ATT_KEY);let attendance=attendanceRaw===null?{}:JSON.parse(attendanceRaw||"{}");
-if(attendanceRaw===null){
- attendance={};
- (seed.december2026||[]).forEach((line,i)=>[...line].forEach((code,d)=>{
-  if(!["P","A","L","W"].includes(code))return;
-  const date="2026-12-"+String(d+1).padStart(2,"0");
-  attendance[date]??={};
-  const emp=employees[i];if(emp)attendance[date][emp.id]=code==="W"?"WO":code;
- }));
- localStorage.setItem(ATT_KEY,JSON.stringify(attendance));
-}
-const status=(id,date)=>{const v=attendance[date]?.[id];if(v)return v;return new Date(date+"T12:00:00").getDay()===0?"WO":""};
-function clock(){const el=$("liveClock");const tick=()=>{const d=new Date();el.innerHTML="<strong>"+d.toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:true})+"</strong><span>"+d.toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",weekday:"long",day:"2-digit",month:"long",year:"numeric"})+"</span>"};tick();setInterval(tick,1000)}
+let eraw=localStorage.getItem(EK),employees=eraw===null?(seed.employees||[]):JSON.parse(eraw||"[]");if(!Array.isArray(employees))employees=[];if(eraw===null)localStorage.setItem(EK,JSON.stringify(employees));
+let araw=localStorage.getItem(AK),attendance=araw===null?{}:JSON.parse(araw||"{}");
+if(araw===null){(seed.december2026||[]).forEach((line,i)=>[...line].forEach((code,d)=>{if("PALW".includes(code)&&code!=="."){const date="2026-12-"+String(d+1).padStart(2,"0");attendance[date]??={};if(employees[i])attendance[date][employees[i].id]=code==="W"?"WO":code;}}));localStorage.setItem(AK,JSON.stringify(attendance));}
+const pad=n=>String(n).padStart(2,"0"),dateKey=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()),dateObj=s=>new Date(s+"T12:00:00");
+const status=(id,d)=>attendance[d]?.[id]||(dateObj(d).getDay()===0?"WO":"");
+function clock(){const el=$("liveClock"),tick=()=>{const d=new Date();el.innerHTML="<strong>"+d.toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:true})+"</strong><span>"+d.toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",weekday:"long",day:"2-digit",month:"long",year:"numeric"})+"</span>"};tick();setInterval(tick,1000)}
+function datesForView(){const mode=$("viewMode").value;if(mode==="day")return [$("singleDate").value].filter(Boolean);if(mode==="range"){let a=$("rangeStart").value,b=$("rangeEnd").value;if(!a||!b)return[];if(a>b)[a,b]=[b,a];const out=[];for(let d=dateObj(a);d<=dateObj(b);d.setDate(d.getDate()+1))out.push(dateKey(d));return out;}if(mode==="week"){const s=$("weekStart").value;if(!s)return[];const out=[];for(let d=dateObj(s),i=0;i<7;i++,d.setDate(d.getDate()+1))out.push(dateKey(d));return out;}const [y,m]=($("monthSelect").value||"2026-12").split("-").map(Number);return Array.from({length:new Date(y,m,0).getDate()},(_,i)=>y+"-"+pad(m)+"-"+pad(i+1));}
 function render(){
- const val=$("monthSelect").value||"2026-12",parts=val.split("-").map(Number),y=parts[0],m=parts[1],days=new Date(y,m,0).getDate(),q=$("monthlySearch").value.trim().toLowerCase();
- const roster=[...employees].filter(e=>e.status!=="Inactive"&&[e.name,e.id,e.department].join(" ").toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:"base"}));
- $("monthTitle").textContent=new Date(y,m-1,1).toLocaleDateString("en-IN",{month:"long",year:"numeric"})+" Attendance";
- let head='<tr><th class="monthly-employee">EMPLOYEE</th>'+Array.from({length:days},(_,i)=>{const d=new Date(y,m-1,i+1),sun=d.getDay()===0;return '<th class="day-head '+(sun?"sunday-head":"")+'">'+String(i+1).padStart(2,"0")+'<small>'+d.toLocaleDateString("en-IN",{weekday:"short"})+'</small></th>'}).join("")+'<th>P</th><th>A</th><th>HD</th><th>L</th><th>WO</th></tr>';
- $("monthlyHead").innerHTML=head;
- let totals={P:0,A:0,HD:0,L:0,WO:0},monthP=0,monthA=0,monthOther=0;
- const rows=roster.map(e=>{
-  let counts={P:0,A:0,HD:0,L:0,WO:0};
-  const cells=Array.from({length:days},(_,i)=>{
-   const date=y+"-"+String(m).padStart(2,"0")+"-"+String(i+1).padStart(2,"0"),code=status(e.id,date),safe=["P","A","HD","L","WO"].includes(code)?code:"";
-   if(safe){counts[safe]++;totals[safe]++;}
-   return '<td class="'+(new Date(y,m-1,i+1).getDay()===0?"sunday-cell":"")+'">'+(safe?'<i class="att-code '+safe+'">'+safe+'</i>':'<span class="no-record">·</span>')+'</td>';
-  }).join("");
-  monthP+=counts.P;monthA+=counts.A;monthOther+=counts.HD+counts.L;
-  return '<tr><td class="monthly-employee"><strong>'+esc(e.name)+'</strong><small>'+esc(e.id)+' · Joined '+esc(e.joiningDate||"date not provided")+'</small></td>'+cells+'<td class="day-total">'+counts.P+'</td><td class="day-total">'+counts.A+'</td><td class="day-total">'+counts.HD+'</td><td class="day-total">'+counts.L+'</td><td class="day-total">'+counts.WO+'</td></tr>';
- }).join("");
- $("monthlyBody").innerHTML=rows||'<tr><td colspan="'+(days+6)+'" class="no-record">No employees found.</td></tr>';
- $("mTotal").textContent=roster.length;$("mPresent").textContent=monthP;$("mAbsent").textContent=monthA;$("mOther").textContent=monthOther;
- $("monthlyCount").textContent="Showing "+roster.length+" of "+employees.filter(e=>e.status!=="Inactive").length+" active employees";
- $("monthlySummary").textContent="P "+totals.P+" · A "+totals.A+" · HD "+totals.HD+" · L "+totals.L+" · WO "+totals.WO;
+ const dates=datesForView(),q=$("monthlySearch").value.trim().toLowerCase(),roster=employees.filter(e=>e.status!=="Inactive"&&[e.name,e.id,e.department].join(" ").toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:"base"}));
+ const totals={P:0,A:0,HD:0,L:0,WO:0},daily={};const mode=$("viewMode").value;
+ $("monthTitle").textContent=({month:"Monthly Attendance",week:"Weekly Attendance",range:"Attendance by Date Range",day:"Daily Attendance"})[mode];
+ $("rangeDescription").textContent=dates.length?dateObj(dates[0]).toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"})+" to "+dateObj(dates.at(-1)).toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"})+" · "+dates.length+" days":"Choose valid dates";
+ $("monthlyHead").innerHTML='<tr><th class="monthly-employee">EMPLOYEE</th>'+dates.map(d=>{const dt=dateObj(d);return '<th class="day-head '+(dt.getDay()===0?"sunday-head":"")+'">'+pad(dt.getDate())+'<small>'+dt.toLocaleDateString("en-IN",{weekday:"short",month:"short"})+'</small></th>'}).join("")+'<th>P</th><th>A</th><th>HD</th><th>L</th><th>WO</th></tr>';
+ const rows=roster.map(e=>{const c={P:0,A:0,HD:0,L:0,WO:0};const cells=dates.map(d=>{const v=status(e.id,d),s=["P","A","HD","L","WO"].includes(v)?v:"";if(s){c[s]++;totals[s]++;daily[d]??={P:0,A:0,HD:0,L:0,WO:0};daily[d][s]++;}return '<td class="'+(dateObj(d).getDay()===0?"sunday-cell":"")+'">'+(s?'<i class="att-code '+s+'">'+s+'</i>':'<span class="no-record">·</span>')+'</td>'}).join("");return '<tr><td class="monthly-employee"><strong>'+esc(e.name)+'</strong><small>'+esc(e.id)+' · Joined '+esc(e.joiningDate||"Not provided")+'</small></td>'+cells+'<td class="day-total">'+c.P+'</td><td class="day-total">'+c.A+'</td><td class="day-total">'+c.HD+'</td><td class="day-total">'+c.L+'</td><td class="day-total">'+c.WO+'</td></tr>';}).join("");
+ const totalRow='<tr class="daily-total-row"><td class="monthly-employee"><strong>DAILY TOTAL</strong></td>'+dates.map(d=>{const x=daily[d]||{P:0,A:0};return '<td><b class="daily-present">'+x.P+'P</b><br><b class="daily-absent">'+x.A+'A</b></td>'}).join("")+'<td>'+totals.P+'</td><td>'+totals.A+'</td><td>'+totals.HD+'</td><td>'+totals.L+'</td><td>'+totals.WO+'</td></tr>';
+ $("monthlyBody").innerHTML=(rows||'<tr><td colspan="'+(dates.length+6)+'">No employees found.</td></tr>')+(dates.length?totalRow:"");
+ $("mTotal").textContent=roster.length;$("mPresent").textContent=totals.P;$("mAbsent").textContent=totals.A;$("mOther").textContent=totals.HD+totals.L;
+ $("monthlyCount").textContent=roster.length+" active employees";$("monthlySummary").textContent=dates.length+" selected days · P "+totals.P+" · A "+totals.A+" · HD "+totals.HD+" · L "+totals.L+" · WO "+totals.WO;
 }
-function exportCSV(){
- const val=$("monthSelect").value,parts=val.split("-").map(Number),y=parts[0],m=parts[1],days=new Date(y,m,0).getDate();
- const roster=[...employees].filter(e=>e.status!=="Inactive").sort((a,b)=>a.name.localeCompare(b.name));
- const rows=[["Employee Name","Employee ID","Joining Date",...Array.from({length:days},(_,i)=>y+"-"+String(m).padStart(2,"0")+"-"+String(i+1).padStart(2,"0")),"Present","Absent","Half Day","Leave","Weekly Off"]];
- roster.forEach(e=>{let c={P:0,A:0,HD:0,L:0,WO:0};const cells=Array.from({length:days},(_,i)=>{const d=y+"-"+String(m).padStart(2,"0")+"-"+String(i+1).padStart(2,"0"),v=status(e.id,d);if(c[v]!==undefined)c[v]++;return v||""});rows.push([e.name,e.id,e.joiningDate||"",...cells,c.P,c.A,c.HD,c.L,c.WO])});
- const csv=rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n"),a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download="attendance-"+val+".csv";a.click();URL.revokeObjectURL(a.href);
-}
-$("monthSelect").addEventListener("change",render);$("monthlySearch").addEventListener("input",render);$("exportMonthly").addEventListener("click",exportCSV);if($("menuBtn"))$("menuBtn").addEventListener("click",()=>$("sidebar").classList.toggle("open"));clock();render();
+function controls(){const m=$("viewMode").value;["monthWrap","weekWrap","rangeWrap","rangeEndWrap","dayWrap"].forEach((id,i)=>$(id).hidden=!({month:["monthWrap"],week:["weekWrap"],range:["rangeWrap","rangeEndWrap"],day:["dayWrap"]}[m]||[]).includes(id));render();}
+function exportCSV(){const dates=datesForView(),roster=employees.filter(e=>e.status!=="Inactive").sort((a,b)=>a.name.localeCompare(b.name));const rows=[["Employee Name","Employee ID","Joining Date",...dates,"Present","Absent","Half Day","Leave","Weekly Off"]];roster.forEach(e=>{const c={P:0,A:0,HD:0,L:0,WO:0},vals=dates.map(d=>{const v=status(e.id,d);if(c[v]!==undefined)c[v]++;return v});rows.push([e.name,e.id,e.joiningDate||"",...vals,c.P,c.A,c.HD,c.L,c.WO]);});const csv=rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n"),a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download="attendance-"+dates[0]+"-to-"+dates.at(-1)+".csv";a.click();URL.revokeObjectURL(a.href);}
+["viewMode","monthSelect","weekStart","rangeStart","rangeEnd","singleDate"].forEach(id=>$(id).addEventListener("change",id==="viewMode"?controls:render));$("monthlySearch").addEventListener("input",render);$("exportMonthly").addEventListener("click",exportCSV);if($("menuBtn"))$("menuBtn").addEventListener("click",()=>$("sidebar").classList.toggle("open"));clock();controls();
 })();
