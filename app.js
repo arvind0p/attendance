@@ -4,6 +4,32 @@ const $=id=>document.getElementById(id);
 const load=(k,f)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):f()}catch{return f()}};
 const seed=()=>{const s=window.ATTENDLY_SEED||{employees:[],december2026:[]};const att={};s.december2026.forEach((str,i)=>[...str].forEach((code,d)=>{if("PALW".includes(code)&&code!=="."){const date="2026-12-"+String(d+1).padStart(2,"0");att[date]??={};att[date][s.employees[i].id]=code==="W"?"WO":code;}}));return {employees:s.employees,attendance:att}};
 let initial=seed(),employees=load(K_EMP,()=>initial.employees),attendance=load(K_ATT,()=>initial.attendance);
+const identityText=v=>String(v??"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+const serialText=v=>{if(v===null||v===undefined||String(v).trim()==="")return "";const n=Number(v);return Number.isFinite(n)?String(n):String(v).trim()};
+const nameCompatible=(a,b)=>{const x=identityText(a),y=identityText(b);return x===y||x.startsWith(y+" ")||y.startsWith(x+" ")};
+function normalizeEmployeeRoster(){
+ const unique=[],idMap=new Map();
+ employees.forEach(emp=>{
+  const serial=serialText(emp.serialNo);
+  let target=unique.find(x=>serial&&serialText(x.serialNo)===serial&&nameCompatible(x.name,emp.name));
+  if(!target)target=unique.find(x=>nameCompatible(x.name,emp.name)&&(!serial||!serialText(x.serialNo)));
+  if(!target){target={...emp};unique.push(target)}
+  else{
+   if(String(emp.name||"").length>String(target.name||"").length)target.name=emp.name;
+   if(!target.serialNo&&serial)target.serialNo=serial;
+   ["joiningDate","department","designation","email"].forEach(k=>{if(!target[k]&&emp[k])target[k]=emp[k]});
+  }
+  idMap.set(emp.id,target.id);
+ });
+ Object.values(attendance).forEach(rec=>{
+  Object.entries(rec||{}).forEach(([id,value])=>{const canonical=idMap.get(id);if(canonical&&canonical!==id&&!rec[canonical]&&value)rec[canonical]=value});
+  idMap.forEach((canonical,id)=>{if(canonical!==id)delete rec[id]});
+ });
+ employees=unique;
+ localStorage.setItem(K_EMP,JSON.stringify(employees));
+ localStorage.setItem(K_ATT,JSON.stringify(attendance));
+}
+normalizeEmployeeRoster();
 const save=()=>{localStorage.setItem(K_EMP,JSON.stringify(employees));localStorage.setItem(K_ATT,JSON.stringify(attendance))};
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const initials=n=>String(n||"").split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase();
