@@ -51,7 +51,7 @@ function importEmployeeWorkbook(file,afterImport){
   employees.forEach(emp=>{
    const serial=serialOf(emp.serialNo),name=norm(emp.name);
    let found=clean.find(x=>serial&&serialOf(x.serialNo)===serial&&compatible(x.name,emp.name));
-   if(!found)found=clean.find(x=>!serial&&!serialOf(x.serialNo)&&norm(x.name)===name);
+   if(!found)found=clean.find(x=>compatible(x.name,emp.name)&&(!serial||!serialOf(x.serialNo)));
    if(!found){found={...emp};clean.push(found);}
    else{
     if(String(emp.name||"").length>String(found.name||"").length)found.name=emp.name;
@@ -77,7 +77,7 @@ function importEmployeeWorkbook(file,afterImport){
    const hi=rows.findIndex(row=>row.some(v=>/^employee name$/i.test(String(v??"").trim())));
    if(hi<0)return;
    const headers=rows[hi].map(v=>String(v??"").replace(/\s+/g," ").trim().toLowerCase());
-   const ix={name:headers.findIndex(v=>v==="employee name"||v==="name"),serial:headers.findIndex(v=>/^s\.?\s*no\.?$/.test(v)||/serial/.test(v)),joining:headers.findIndex(v=>/joining/.test(v)),department:headers.findIndex(v=>/department/.test(v)),designation:headers.findIndex(v=>/designation/.test(v)),email:headers.findIndex(v=>/email/.test(v)),status:headers.findIndex(v=>/^status$/.test(v))};
+   const ix={name:headers.findIndex(v=>v==="employee name"||v==="name"),serial:headers.findIndex(v=>/^s\.?\s*no\.?$/.test(v)||/serial/.test(v)),joining:(headers.findIndex(v=>/joining/.test(v))>=0?headers.findIndex(v=>/joining/.test(v)):(/joining/i.test(String((rows[hi-1]||[])[2]||""))?2:-1)),department:headers.findIndex(v=>/department/.test(v)),designation:headers.findIndex(v=>/designation/.test(v)),email:headers.findIndex(v=>/email/.test(v)),status:headers.findIndex(v=>/^status$/.test(v))};
    if(ix.name<0)return;
    const monthMatch=sheetName.match(/(january|february|march|april|may|june|july|august|september|october|november|december)[^0-9]*(20\d{2})/i);
    if(!monthMatch)return;
