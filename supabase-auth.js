@@ -1,5 +1,5 @@
 (function(){
-  const SUPABASE_URL = "https://srxvrtapavcyffzcmbsp.supabase.co";
+  const SUPABASE_URL = "https://srxvrtapavycffzcmbsp.supabase.co";
   const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_FBQIdMnqdbKMriLxHgzULQ_-zR2GWa2";
   if (!window.supabase || !window.supabase.createClient) return;
   const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
