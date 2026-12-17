@@ -14,23 +14,32 @@ function isInvalidEmployeeRow(emp){
    || !/[a-z]/.test(n);
 }
 function normalizeEmployeeRoster(){
- const unique=[],idMap=new Map();
+ const unique=[],idMap=new Map(),byName=new Map();
  employees.forEach(emp=>{
   if(isInvalidEmployeeRow(emp))return;
-  const serial=serialText(emp.serialNo);
-  let target=unique.find(x=>serial&&serialText(x.serialNo)===serial&&nameCompatible(x.name,emp.name));
-  if(!target)target=unique.find(x=>nameCompatible(x.name,emp.name)&&(!serial||!serialText(x.serialNo)));
-  if(!target){target={...emp};unique.push(target)}
+  const key=identityText(emp.name);
+  if(!key)return;
+  let target=byName.get(key);
+  if(!target){target={...emp};unique.push(target);byName.set(key,target);}
   else{
+   ["serialNo","joiningDate","department","designation","email"].forEach(k=>{if(!target[k]&&emp[k])target[k]=emp[k]});
    if(String(emp.name||"").length>String(target.name||"").length)target.name=emp.name;
-   if(!target.serialNo&&serial)target.serialNo=serial;
-   ["joiningDate","department","designation","email"].forEach(k=>{if(!target[k]&&emp[k])target[k]=emp[k]});
+   if(target.status!=="Active"&&emp.status==="Active")target.status="Active";
   }
   idMap.set(emp.id,target.id);
  });
  Object.values(attendance).forEach(rec=>{
-  Object.entries(rec||{}).forEach(([id,value])=>{const canonical=idMap.get(id);if(canonical&&canonical!==id&&!rec[canonical]&&value)rec[canonical]=value});
+  Object.entries(rec||{}).forEach(([id,value])=>{
+   if(id==="notes"||!value)return;
+   const canonical=idMap.get(id);
+   if(canonical&&canonical!==id&&!rec[canonical])rec[canonical]=value;
+  });
   idMap.forEach((canonical,id)=>{if(canonical!==id)delete rec[id]});
+  if(rec.notes&&typeof rec.notes==="object"){
+   const notes={};
+   Object.entries(rec.notes).forEach(([id,value])=>{const canonical=idMap.get(id)||id;if(!(canonical in notes))notes[canonical]=value;});
+   rec.notes=notes;
+  }
  });
  employees=unique;
  localStorage.setItem(K_EMP,JSON.stringify(employees));
