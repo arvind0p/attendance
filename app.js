@@ -1,7 +1,7 @@
 (()=> {
 const K_EMP="attendly_employees_v2",K_ATT="attendly_attendance_v2";
 const $=id=>document.getElementById(id);
-const load=(k,f)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):f()}catch{return f()}};
+const load=(k,f)=>{try{const v=localStorage.getItem(k);return v!==null?JSON.parse(v):f()}catch{return f()}};
 const seed=()=>{const s=window.ATTENDLY_SEED||{employees:[],december2026:[]};const att={};s.december2026.forEach((str,i)=>[...str].forEach((code,d)=>{if("PALW".includes(code)&&code!=="."){const date="2026-12-"+String(d+1).padStart(2,"0");att[date]??={};att[date][s.employees[i].id]=code==="W"?"WO":code;}}));return {employees:s.employees,attendance:att}};
 let initial=seed(),employees=load(K_EMP,()=>initial.employees),attendance=load(K_ATT,()=>initial.attendance);
 const identityText=v=>String(v??"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
@@ -147,6 +147,13 @@ renderEmployees();renderAttendance();updateCards();
 }
 function admin(){
 startClock();
+const clearBtn=$("clearAllData");
+if(clearBtn)clearBtn.addEventListener("click",()=>{
+ if(!confirm("This will permanently clear ALL employee records and ALL attendance history from this browser. Export a backup first if needed. Continue?"))return;
+ if(!confirm("Final confirmation: clear the complete employee list and attendance history now?"))return;
+ employees=[];attendance={};localStorage.setItem(K_EMP,"[]");localStorage.setItem(K_ATT,"{}");
+ render();toast("All employee records and attendance history cleared. You can now import the clean workbook.");
+});
 const modal=$("employeeModal"),form=$("employeeForm");
 function render(){const q=$("adminSearch").value.toLowerCase(),list=employees.filter(e=>(e.name+" "+e.id+" "+e.department).toLowerCase().includes(q));$("adminRows").innerHTML=list.map(e=>'<tr><td>'+esc(e.serialNo||employees.indexOf(e)+1)+'</td><td><div class="employee-cell"><div class="mini-avatar">'+initials(e.name)+'</div><strong>'+esc(e.name)+'</strong></div></td><td>'+esc(e.id)+'</td><td>'+esc(e.joiningDate||"—")+'</td><td>'+esc(e.department||"—")+'</td><td>'+esc(e.designation||"—")+'</td><td>'+esc(e.email||"—")+'</td><td><span class="status '+(e.status==="Active"?"active":"inactive")+'">'+esc(e.status)+'</span></td><td><div class="row-actions"><button class="row-select" data-edit="'+esc(e.id)+'">Edit</button><button class="row-select danger" data-delete="'+esc(e.id)+'">Delete</button></div></td></tr>').join("");$("adminTotal").textContent=employees.length;$("adminActive").textContent=employees.filter(e=>e.status==="Active").length;$("adminInactive").textContent=employees.filter(e=>e.status!=="Active").length;$("adminMissing").textContent=employees.filter(e=>!e.department||!e.designation).length;$("adminCount").textContent="Showing "+list.length+" of "+employees.length+" employee records"}
 function open(emp){form.reset();form.elements.id.value=emp?.id||"";$("modalTitle").textContent=emp?"Edit Employee":"Add Employee";if(emp)Object.keys(emp).forEach(k=>{if(form.elements[k])form.elements[k].value=emp[k]??""});modal.showModal()}
