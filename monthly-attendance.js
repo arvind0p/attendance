@@ -11,7 +11,15 @@ function dedupeEmployees(){
  employees=unique;localStorage.setItem(EK,JSON.stringify(employees));localStorage.setItem(AK,JSON.stringify(attendance));
 }
 dedupeEmployees();
-if(araw===null){(seed.december2026||[]).forEach((line,i)=>[...line].forEach((code,d)=>{if("PALW".includes(code)&&code!=="."){const date="2026-12-"+String(d+1).padStart(2,"0");attendance[date]??={};if(employees[i])attendance[date][employees[i].id]=code==="W"?"WO":code;}}));localStorage.setItem(AK,JSON.stringify(attendance));}
+function restoreSeedAttendance(){
+ const seed=window.ATTENDLY_SEED||{},seedEmployees=Array.isArray(seed.employees)?seed.employees:[],rows=Array.isArray(seed.december2026)?seed.december2026:[];
+ const byId=new Map(employees.map(e=>[String(e.id),e]));
+ const byName=new Map(employees.map(e=>[String(e.name||"").normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim(),e]));
+ let changed=false;
+ rows.forEach((line,i)=>{const source=seedEmployees[i];if(!source)return;const emp=byId.get(String(source.id))||byName.get(String(source.name||"").normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim());if(!emp)return;[...String(line)].forEach((code,d)=>{const value=({P:"P",A:"A",L:"L",W:"WO"})[code];if(!value)return;const date="2026-12-"+String(d+1).padStart(2,"0");attendance[date]??={};if(attendance[date][emp.id]===undefined){attendance[date][emp.id]=value;changed=true;}});});
+ if(changed)localStorage.setItem(AK,JSON.stringify(attendance));
+}
+restoreSeedAttendance();
 const pad=n=>String(n).padStart(2,"0"),dateKey=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()),dateObj=s=>new Date(s+"T12:00:00");
 const status=(id,d)=>attendance[d]?.[id]||(dateObj(d).getDay()===0?"WO":"");
 function clock(){const el=$("liveClock"),tick=()=>{const d=new Date();el.innerHTML="<strong>"+d.toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:true})+"</strong><span>"+d.toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",weekday:"long",day:"2-digit",month:"long",year:"numeric"})+"</span>"};tick();setInterval(tick,1000)}
