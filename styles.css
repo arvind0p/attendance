@@ -61,3 +61,10 @@
 .monthly-status-edit{transition:background-color .15s ease,border-color .15s ease}
 .monthly-status-edit:hover{border-color:#aebed1}
 @media(max-width:600px){.monthly-pagination{gap:8px}.monthly-pagination span{min-width:0;flex:1;font-size:10px}.monthly-pagination button{min-width:0;padding:8px 10px}}
+
+/* Monthly register: ten visible rows, remaining employees by vertical scroll */
+.monthly-grid-scroll{height:500px!important;max-height:500px!important;min-height:0;overflow:auto!important}
+.monthly-grid thead th{position:sticky;top:0;z-index:4}
+.monthly-grid .monthly-employee{position:sticky;left:0;z-index:2}
+.monthly-grid thead .monthly-employee{z-index:6}
+@media(max-width:760px){.monthly-grid-scroll{height:65vh!important;max-height:65vh!important;overflow:auto!important}}
