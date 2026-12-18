@@ -1,4 +1,4 @@
-(()=> {
+ (async()=>{ await window.attendlyDataReady;
 const K_EMP="attendly_employees_v2",K_ATT="attendly_attendance_v2";
 const $=id=>document.getElementById(id);
 const load=(k,f)=>{try{const v=localStorage.getItem(k);return v!==null?JSON.parse(v):f()}catch{return f()}};
