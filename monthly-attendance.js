@@ -1,4 +1,4 @@
-(()=> {
+ (async()=>{ await window.attendlyDataReady;
 const EK="attendly_employees_v2",AK="attendly_attendance_v2",$=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const seed=window.ATTENDLY_SEED||{employees:[],december2026:[]};
