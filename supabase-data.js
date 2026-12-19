@@ -61,16 +61,27 @@
    if(error)throw error;
    ({er,ar}=await loadRemote());
   }
-  // Migrate legacy browser attendance only where the database has no row yet.
+  // Migrate legacy browser attendance and repository seed history only where the database has no row yet.
   const codeToUuid=new Map(er.map(e=>[String(e.employee_code),e.id]));
-  const legacyByCode=new Map(legacyEmployees.map(e=>[String(e.id),e]));
   const remoteKeys=new Set(ar.map(a=>String(a.employee_id)+"|"+a.attendance_date));
   const migration=[];
+  const queueRecord=(code,date,value,note=null)=>{
+   const uuid=codeToUuid.get(String(code)),status=statusMap[value],key=uuid+"|"+date;
+   if(!uuid||!status||remoteKeys.has(key))return;
+   remoteKeys.add(key);
+   migration.push({employee_id:uuid,attendance_date:date,status,notes:note,marked_by:activeUser.id});
+  };
   Object.entries(legacyAttendance||{}).forEach(([date,rec])=>Object.entries(rec||{}).forEach(([code,value])=>{
    if(code==="notes")return;
-   const uuid=codeToUuid.get(code);const status=statusMap[value];if(!uuid||!status||remoteKeys.has(uuid+"|"+date))return;
-   migration.push({employee_id:uuid,attendance_date:date,status,notes:rec.notes?.[code]||null,marked_by:activeUser.id});
+   queueRecord(code,date,value,rec.notes?.[code]||null);
   }));
+  (seed.december2026||[]).forEach((line,i)=>{
+   const seedEmp=seed.employees?.[i];if(!seedEmp)return;
+   [...String(line)].forEach((code,d)=>{
+    if(code==="."||!statusMap[code])return;
+    queueRecord(seedEmp.id,"2026-12-"+String(d+1).padStart(2,"0"),code);
+   });
+  });
   for(let i=0;i<migration.length;i+=300){
    const {error}=await client.from("attendance").upsert(migration.slice(i,i+300),{onConflict:"employee_id,attendance_date",ignoreDuplicates:true});
    if(error)throw error;
