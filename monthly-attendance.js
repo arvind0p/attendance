@@ -4,6 +4,22 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const seed=window.ATTENDLY_SEED||{employees:[],december2026:[]};
 let eraw=localStorage.getItem(EK),employees=eraw===null?(seed.employees||[]):JSON.parse(eraw||"[]");if(!Array.isArray(employees))employees=[];if(eraw===null)localStorage.setItem(EK,JSON.stringify(employees));
 let araw=localStorage.getItem(AK),attendance=araw===null?{}:JSON.parse(araw||"{}");
+// Load the register directly from Supabase using the real employee UUID relationship.
+// This avoids any stale/local-cache employee-code mapping in the monthly view.
+if(window.attendlySupabase){
+ const client=window.attendlySupabase;
+ const [{data:dbEmployees,error:empError},{data:dbAttendance,error:attError}]=await Promise.all([
+  client.from("employees").select("id,employee_code,full_name,joining_date,department,designation,email,phone,is_active").order("full_name"),
+  client.from("attendance").select("employee_id,attendance_date,status,notes")
+ ]);
+ if(empError)throw empError;if(attError)throw attError;
+ const uuidToCode=new Map((dbEmployees||[]).map(e=>[String(e.id),String(e.employee_code)]));
+ employees=(dbEmployees||[]).map(e=>({id:String(e.employee_code),name:e.full_name,serialNo:e.employee_code,joiningDate:e.joining_date||"",department:e.department||"",designation:e.designation||"",email:e.email||"",phone:e.phone||"",status:e.is_active?"Active":"Inactive"}));
+ attendance={};
+ (dbAttendance||[]).forEach(a=>{const code=uuidToCode.get(String(a.employee_id));if(!code)return;const date=String(a.attendance_date).slice(0,10);attendance[date]??={};attendance[date][code]=a.status;if(a.notes){attendance[date].notes??={};attendance[date].notes[code]=a.notes;}});
+ localStorage.setItem(EK,JSON.stringify(employees));
+ localStorage.setItem(AK,JSON.stringify(attendance));
+}
 function dedupeEmployees(){
  const unique=[],byName=new Map(),idMap=new Map();
  employees.forEach(e=>{const k=String(e.name||"").normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();if(!k)return;let t=byName.get(k);if(!t){t={...e};unique.push(t);byName.set(k,t)}else{["serialNo","joiningDate","department","designation","email"].forEach(f=>{if(!t[f]&&e[f])t[f]=e[f]});if(String(e.name).length>String(t.name).length)t.name=e.name;}idMap.set(e.id,t.id);});
