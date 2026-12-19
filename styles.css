@@ -68,3 +68,33 @@
 .monthly-grid .monthly-employee{position:sticky;left:0;z-index:2}
 .monthly-grid thead .monthly-employee{z-index:6}
 @media(max-width:760px){.monthly-grid-scroll{height:65vh!important;max-height:65vh!important;overflow:auto!important}}
+
+
+/* Refined monthly attendance status tiles */
+.monthly-grid{border-collapse:separate;border-spacing:0 5px;background:#fff}
+.monthly-grid th,.monthly-grid td{border-right:0;border-bottom:0;padding:7px 6px}
+.monthly-grid thead th{background:#f5f8fc;border-bottom:1px solid #e7edf4;color:#65748a;font-size:10px;font-weight:800;letter-spacing:.04em}
+.monthly-grid thead th:first-child{border-radius:10px 0 0 10px}
+.monthly-grid thead th:last-child{border-radius:0 10px 10px 0}
+.monthly-grid tbody tr:not(.daily-total-row) td{background:#fff;border-top:1px solid #f0f3f7;border-bottom:1px solid #f0f3f7}
+.monthly-grid tbody tr:not(.daily-total-row) td:first-child{border-left:1px solid #f0f3f7;border-radius:10px 0 0 10px}
+.monthly-grid tbody tr:not(.daily-total-row) td:last-child{border-right:1px solid #f0f3f7;border-radius:0 10px 10px 0}
+.monthly-grid tbody tr:not(.daily-total-row):hover td{background:#f9fbfe}
+.monthly-grid .monthly-employee{min-width:205px;padding-left:13px;background:#fff!important}
+.monthly-grid .monthly-employee strong{font-size:11px;font-weight:750;color:#26364b}
+.monthly-grid .monthly-employee small{font-size:9px;color:#8a97a8}
+.monthly-grid td.sunday-cell{background:#fffaf2!important}
+.monthly-status-edit{appearance:none!important;-webkit-appearance:none!important;width:42px!important;min-width:42px!important;height:32px!important;padding:0!important;border:1px solid #e8edf3!important;border-radius:9px!important;text-align:center!important;text-align-last:center!important;font-size:11px!important;font-weight:850!important;letter-spacing:.02em;box-shadow:0 1px 2px rgba(20,40,70,.05);transition:transform .15s ease,box-shadow .15s ease,border-color .15s ease;cursor:pointer}
+.monthly-status-edit:hover{transform:translateY(-1px);box-shadow:0 3px 8px rgba(20,40,70,.10);border-color:#cbd5e1!important}
+.monthly-status-edit:focus{outline:2px solid #93b4ed!important;outline-offset:2px}
+.monthly-status-edit:has(option[value="P"]:checked){background:#e5f7ef!important;border-color:#bfe9d5!important;color:#12845c!important}
+.monthly-status-edit:has(option[value="A"]:checked){background:#fff0f0!important;border-color:#f4cfd2!important;color:#c94753!important}
+.monthly-status-edit:has(option[value="HD"]:checked){background:#f1edff!important;border-color:#dcd3ff!important;color:#7556bb!important}
+.monthly-status-edit:has(option[value="L"]:checked){background:#fff6e7!important;border-color:#f2dfb8!important;color:#a96d12!important}
+.monthly-status-edit:has(option[value="WO"]:checked){background:#edf2f8!important;border-color:#d8e0ea!important;color:#607086!important}
+.monthly-status-edit:not(:has(option:checked[value="P"],option:checked[value="A"],option:checked[value="HD"],option:checked[value="L"],option:checked[value="WO"])){background:#f8fafc!important;border:1px dashed #d7e0ea!important;color:#a2adba!important}
+.monthly-grid .day-total{font-size:11px;font-weight:800;color:#617188;background:#f8fafc!important}
+.monthly-grid .daily-total-row td{background:#f2f6fb!important;border-top:2px solid #dce5ef;font-weight:800}
+.monthly-grid .daily-total-row .monthly-employee{background:#edf3fa!important}
+.monthly-grid .sunday-head{background:#fff4e4!important;color:#a96d12}
+@media(max-width:760px){.monthly-grid .monthly-employee{min-width:160px}.monthly-status-edit{width:38px!important;min-width:38px!important;height:30px!important}}
